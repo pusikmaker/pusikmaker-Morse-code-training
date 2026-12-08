@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Тренажер Морзе — Интерактивный телеграфный ключ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* ==========================================================================
+       CSS VARIABLES & THEME DEFINITIONS (Черно-оранжевая & Бело-оранжевая)
+       ========================================================================== */
+    :root {
+      --bg-primary: #0D0D0F;
+      --bg-surface: #17171C;
+      --bg-surface-elevated: #202027;
+      --border-color: #2C2C35;
+      --text-primary: #F5F5F7;
+      --text-secondary: #9A9AA6;
+      --text-muted: #63636E;
+      --accent: #FF6B00;
+      --accent-hover: #FF8533;
+      --accent-glow: rgba(255, 107, 0, 0.35);
+      --accent-soft: rgba(255, 107, 0, 0.14);
+      --key-bg: linear-gradient(145deg, #23232B, #141418);
+      --key-shadow: 0 14px 30px rgba(0, 0, 0, 0.65), inset 0 1px 1px rgba(255, 255, 255, 0.08);
+      --key-active-shadow: 0 4px 12px rgba(255, 107, 0, 0.5), inset 0 3px 8px rgba(0, 0, 0, 0.6);
+      --success: #22C55E;
+      --error: #EF4444;
+    }
+
+    [data-theme="light"] {
+      --bg-primary: #FFFFFF;
+      --bg-surface: #F5F5F7;
+      --bg-surface-elevated: #EAEAEF;
+      --border-color: #DCDCE2;
+      --text-primary: #141418;
+      --text-secondary: #52525E;
+      --text-muted: #8E8E9A;
+      --accent: #FF6B00;
+      --accent-hover: #E05E00;
+      --accent-glow: rgba(255, 107, 0, 0.28);
+      --accent-soft: rgba(255, 107, 0, 0.12);
+      --key-bg: linear-gradient(145deg, #FFFFFF, #ECECF1);
+      --key-shadow: 0 14px 28px rgba(20, 20, 24, 0.12), inset 0 2px 2px rgba(255, 255, 255, 0.9);
+      --key-active-shadow: 0 4px 14px rgba(255, 107, 0, 0.38), inset 0 3px 8px rgba(20, 20, 24, 0.15);
+      --success: #16A34A;
+      --error: #DC2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      transition: background-color 0.25s ease, color 0.25s ease;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Surface & Card Styling */
+    .surface-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .surface-elevated {
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--border-color);
+    }
+
+    /* Central Telegraph Key Button */
+    .telegraph-key {
+      background: var(--key-bg);
+      border: 4px solid var(--border-color);
+      box-shadow: var(--key-shadow);
+      transition: transform 0.06s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.12s ease, box-shadow 0.12s ease;
+      user-select: none;
+      touch-action: manipulation;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .telegraph-key:hover {
+      border-color: var(--accent);
+    }
+
+    .telegraph-key.is-pressed {
+      transform: scale(0.94) translateY(3px);
+      border-color: var(--accent);
+      box-shadow: var(--key-active-shadow);
+    }
+
+    .key-core {
+      background: radial-gradient(circle at 35% 35%, #FF8A2B, #FF6B00 65%, #D95600 100%);
+      box-shadow: 0 6px 18px rgba(255, 107, 0, 0.35), inset 0 2px 3px rgba(255, 255, 255, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.1s ease, filter 0.1s ease;
+    }
+
+    .telegraph-key.is-pressed .key-core {
+      transform: scale(0.95);
+      filter: brightness(1.12);
+      box-shadow: 0 0 34px rgba(255, 107, 0, 0.75), inset 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    /* Blurred Hint Box (active only in Ear Training mode via .is-blurred) */
+    .hint-box {
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .hint-box.is-blurred {
+      cursor: help;
+    }
+
+    .hint-content {
+      filter: blur(0px);
+      opacity: 1;
+      transform: scale(1);
+      transition: filter 0.25s ease, opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .hint-overlay {
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+    }
+
+    .hint-box.is-blurred .hint-content {
+      filter: blur(9px);
+      opacity: 0.45;
+      transform: scale(0.98);
+    }
+
+    .hint-box.is-blurred .hint-overlay {
+      opacity: 1;
+    }
+
+    .hint-box.is-blurred:hover .hint-content,
+    .hint-box.is-blurred.revealed .hint-content {
+      filter: blur(0px);
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .hint-box.is-blurred:hover .hint-overlay,
+    .hint-box.is-blurred.revealed .hint-overlay {
+      opacity: 0;
+    }
+
+    /* Custom Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      background: transparent;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border-color);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 18px;
+      width: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-top: -6px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px var(--accent-glow);
+    }
+
+    /* Animations */
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      100% { transform: scale(1.22); opacity: 0; }
+    }
+
+    .animate-pulse-ring {
+      animation: pulseRing 0.9s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-[#FF6B00] selection:text-white">
+
+  <!-- ========================================================================
+       HEADER: Brand, Language Switcher (RU/EN), Sound Toggle & Theme Switcher
+       ======================================================================== -->
+  <header class="sticky top-0 z-30 border-b border-[var(--border-color)] bg-[var(--bg-primary)]/90 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-[#FF6B00] flex items-center justify-center text-white shadow-lg shadow-[#FF6B00]/25">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="6" cy="12" r="2.2" fill="currentColor"/>
+            <line x1="12" y1="12" x2="20" y2="12"/>
+            <path d="M4 18h16"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-none">
+            ТРЕНАЖЕР <span class="text-[#FF6B00]">МОРЗЕ</span>
+          </h1>
+        </div>
+      </div>
+
+      <!-- Right Controls: Language Switcher (RU / ENG), Audio Toggle, Theme Toggle -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        
+        <!-- Language Toggle (RU / ENG) -->
+        <div class="surface-card p-1 rounded-xl flex items-center" role="group" aria-label="Язык азбуки Морзе">
+          <button id="lang-ru-btn" onclick="setLanguage('ru')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-[#FF6B00] text-white shadow-sm">
+            RU
+          </button>
+          <button id="lang-en-btn" onclick="setLanguage('en')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+            ENG
+          </button>
+        </div>
+
+        <!-- Mute / Unmute & Volume Control -->
+        <div class="surface-card px-2.5 py-1.5 rounded-xl flex items-center gap-2">
+          <button id="sound-toggle-btn" onclick="toggleMute()" title="Включить / выключить звук телеграфа" class="text-[var(--text-primary)] hover:text-[#FF6B00] transition-colors flex items-center justify-center">
+            <svg id="icon-sound-on" class="w-5 h-5 text-[#FF6B00]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="icon-sound-off" class="w-5 h-5 text-[var(--text-muted)] hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+          <input id="volume-slider" type="range" min="0" max="100" value="75" oninput="updateVolume(this.value)" title="Громкость сигнала" class="w-14 sm:w-20 hidden sm:block" />
+          <button onclick="testAudioBeep()" title="Проверить звук" class="px-2 py-0.5 rounded-lg bg-[#FF6B00]/15 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white text-[11px] font-bold transition-colors">
+            Тест
+          </button>
+        </div>
+
+        <!-- Theme Toggle (Top-Right Corner) -->
+        <button id="theme-toggle-btn" onclick="toggleTheme()" class="surface-card px-3 py-2 rounded-xl flex items-center gap-2 text-xs sm:text-sm font-semibold hover:border-[#FF6B00] transition-all" title="Переключить тему оформления">
+          <span id="theme-icon-sun" class="hidden text-[#FF6B00]">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+          </span>
+          <span id="theme-icon-moon" class="text-[#FF6B00]">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </span>
+          <span id="theme-label" class="hidden md:inline">Тёмная</span>
+        </button>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       MAIN WORKSPACE
+       ======================================================================== -->
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- Mode Selector Tabs & Pool Filters -->
+    <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      
+      <!-- 3 Training Modes -->
+      <div class="surface-card p-1.5 rounded-2xl grid grid-cols-3 gap-1.5">
+        <button id="mode-ear-btn" onclick="setMode('ear')" class="px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 bg-[#FF6B00] text-white shadow-sm">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+          </svg>
+          <span>На слух</span>
+        </button>
+        <button id="mode-visual-btn" onclick="setMode('visual')" class="px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span>По букве</span>
+        </button>
+        <button id="mode-free-btn" onclick="setMode('free')" class="px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="4 17 10 11 4 5"></polyline>
+            <line x1="12" y1="19" x2="20" y2="19"></line>
+          </svg>
+          <span>Телеграф</span>
+        </button>
+      </div>
+
+      <!-- Character Pool Filter (for Training Modes) -->
+      <div id="pool-filter-group" class="surface-card p-1.5 rounded-2xl flex items-center justify-center gap-1">
+        <button id="pool-all-btn" onclick="setPool('all')" class="px-3 py-2 rounded-xl text-xs font-semibold transition-all bg-[var(--bg-surface-elevated)] text-[#FF6B00] border border-[#FF6B00]/40">
+          Буквы + Цифры
+        </button>
+        <button id="pool-letters-btn" onclick="setPool('letters')" class="px-3 py-2 rounded-xl text-xs font-semibold transition-all text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+          Только буквы
+        </button>
+        <button id="pool-digits-btn" onclick="setPool('digits')" class="px-3 py-2 rounded-xl text-xs font-semibold transition-all text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+          Только цифры
+        </button>
+      </div>
+
+    </div>
+
+    <!-- ======================================================================
+         CENTRAL TELEGRAPH STAGE CARD
+         ====================================================================== -->
+    <section class="surface-card rounded-3xl p-5 sm:p-8 shadow-xl relative overflow-hidden">
+      
+      <!-- Top Status Bar: Stats & Speed Control -->
+      <div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[var(--border-color)]">
+        <div class="flex items-center gap-4 sm:gap-6">
+          <div>
+            <span class="text-[11px] uppercase tracking-wider text-[var(--text-secondary)] block">Серия</span>
+            <span id="stat-streak" class="mono text-lg sm:text-xl font-extrabold text-[#FF6B00]">0</span>
+          </div>
+          <div class="h-7 w-px bg-[var(--border-color)]"></div>
+          <div>
+            <span class="text-[11px] uppercase tracking-wider text-[var(--text-secondary)] block">Верно</span>
+            <span id="stat-correct" class="mono text-lg sm:text-xl font-extrabold">0</span>
+          </div>
+          <div class="h-7 w-px bg-[var(--border-color)]"></div>
+          <div>
+            <span class="text-[11px] uppercase tracking-wider text-[var(--text-secondary)] block">Язык</span>
+            <span id="stat-lang" class="text-sm sm:text-base font-bold text-[#FF6B00]">Русский (А–Я)</span>
+          </div>
+        </div>
+
+        <!-- Speed / WPM Slider -->
+        <div class="flex items-center gap-3 bg-[var(--bg-surface-elevated)] px-3.5 py-2 rounded-xl border border-[var(--border-color)]">
+          <span class="text-xs font-semibold text-[var(--text-secondary)] whitespace-nowrap">Скорость:</span>
+          <input id="wpm-slider" type="range" min="8" max="24" value="14" oninput="updateSpeed(this.value)" class="w-24 sm:w-28" />
+          <span id="wpm-value" class="mono text-xs font-bold text-[#FF6B00] w-14 text-right">14 WPM</span>
+        </div>
+      </div>
+
+      <!-- ====================================================================
+           TASK DISPLAY AREA (Changes based on Ear / Visual / Free mode)
+           ==================================================================== -->
+      <div class="mt-6 text-center">
+        
+        <!-- EAR & VISUAL TRAINING PROMPT -->
+        <div id="training-prompt-area" class="space-y-4">
+          <div class="flex items-center justify-center gap-2">
+            <span id="mode-badge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[#FF6B00]/15 text-[#FF6B00]">
+              Тренажер на слух
+            </span>
+          </div>
+
+          <!-- Target Display Box -->
+          <div id="target-card" class="max-w-md mx-auto surface-elevated rounded-2xl p-5 flex flex-col items-center justify-center min-h-[132px] relative">
+            
+            <!-- Ear Mode View -->
+            <div id="ear-mode-view" class="flex flex-col items-center gap-3">
+              <div class="flex items-center gap-3">
+                <button id="replay-audio-btn" onclick="playTargetMorse()" class="px-4 py-2.5 rounded-xl bg-[#FF6B00] hover:bg-[#FF8533] text-white font-bold text-sm flex items-center gap-2.5 shadow-lg shadow-[#FF6B00]/25 transition-all active:scale-95">
+                  <span id="ear-sound-led" class="sound-led w-2.5 h-2.5 rounded-full bg-white/50"></span>
+                  <svg id="speaker-wave-icon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                  </svg>
+                  <span>Прослушать сигнал</span>
+                </button>
+                <button onclick="nextChallenge(true)" title="Пропустить символ" class="px-3 py-2.5 rounded-xl surface-card hover:border-[#FF6B00] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors">
+                  Дальше →
+                </button>
+              </div>
+              <p class="text-xs text-[var(--text-secondary)]">
+                Нажмите «Прослушать сигнал» (или клавишу <kbd class="px-1.5 py-0.5 rounded surface-card mono text-[11px]">R</kbd>) и повторите его центральной кнопкой
+              </p>
+            </div>
+
+            <!-- Visual Mode View -->
+            <div id="visual-mode-view" class="hidden flex-col items-center gap-1">
+              <span class="text-xs text-[var(--text-secondary)]">Передайте символ ключом:</span>
+              <div class="flex items-center gap-4">
+                <span id="visual-target-char" class="mono text-5xl sm:text-6xl font-extrabold text-[#FF6B00]">А</span>
+                <button onclick="nextChallenge(true)" title="Следующий символ" class="px-3 py-2 rounded-xl surface-card hover:border-[#FF6B00] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors">
+                  Другой →
+                </button>
+              </div>
+            </div>
+
+            <!-- Feedback Toast inside Target Card -->
+            <div id="feedback-banner" class="mt-2 h-6 flex items-center justify-center text-xs sm:text-sm font-bold transition-all"></div>
+          </div>
+        </div>
+
+        <!-- FREE TELEGRAPH TAPE AREA -->
+        <div id="free-mode-area" class="hidden space-y-3 max-w-2xl mx-auto">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#FF6B00]">Телеграфная лента (Свободный ввод)</span>
+            <div class="flex items-center gap-2">
+              <button onclick="playFreeTape()" class="px-3 py-1.5 rounded-lg bg-[#FF6B00]/15 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-white text-xs font-bold transition-colors flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                <span>Озвучить</span>
+              </button>
+              <button onclick="addFreeSpace()" class="px-2.5 py-1.5 rounded-lg surface-elevated hover:border-[#FF6B00] text-xs font-semibold transition-colors">
+                Пробел
+              </button>
+              <button onclick="clearFreeTape()" class="px-2.5 py-1.5 rounded-lg surface-elevated hover:border-red-500 text-xs font-semibold text-red-400 transition-colors">
+                Очистить
+              </button>
+            </div>
+          </div>
+          <div class="surface-elevated rounded-2xl p-4 min-h-[84px] text-left flex flex-col justify-between">
+            <div id="free-decoded-text" class="mono text-xl sm:text-2xl font-bold tracking-wider break-all min-h-[32px]">
+              <span class="text-[var(--text-muted)] text-sm font-normal">Нажимайте ключ ниже для набора текста...</span>
+            </div>
+            <div id="free-morse-history" class="mono text-xs text-[var(--text-secondary)] mt-2 truncate"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ====================================================================
+           LIVE INPUT BUFFER (Dots & Dashes currently being keyed)
+           ==================================================================== -->
+      <div class="mt-6 flex flex-col items-center">
+        <div class="flex items-center gap-3">
+          <div class="surface-elevated px-5 py-2.5 rounded-2xl min-w-[210px] sm:min-w-[250px] min-h-[54px] flex items-center justify-center gap-2 relative">
+            <span id="live-morse-buffer" class="mono text-2xl sm:text-3xl font-extrabold tracking-[0.25em] text-[#FF6B00]"></span>
+            <span id="live-morse-placeholder" class="text-xs text-[var(--text-muted)]">Ваш ввод: · —</span>
+            <span id="live-decoded-preview" class="ml-2 px-2 py-0.5 rounded-md bg-[#FF6B00]/15 text-[#FF6B00] mono text-sm font-bold hidden"></span>
+          </div>
+          <button onclick="clearCurrentBuffer()" title="Сбросить текущий ввод (Esc)" class="surface-elevated p-3 rounded-xl text-[var(--text-secondary)] hover:text-[#FF6B00] hover:border-[#FF6B00] transition-colors">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+              <line x1="18" y1="9" x2="12" y2="15"></line>
+              <line x1="12" y1="9" x2="18" y2="15"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Auto-decode pause progress bar -->
+        <div class="w-48 h-1 bg-[var(--border-color)] rounded-full overflow-hidden mt-2">
+          <div id="decode-timer-bar" class="h-full bg-[#FF6B00] w-0 transition-none"></div>
+        </div>
+      </div>
+
+      <!-- ====================================================================
+           CENTRAL TELEGRAPH KEY BUTTON (Главная кнопка по центру)
+           ==================================================================== -->
+      <div class="mt-7 mb-5 flex flex-col items-center justify-center relative">
+        
+        <!-- Outer Pulse Ring when active -->
+        <div id="key-pulse-ring" class="hidden absolute w-44 h-44 sm:w-52 sm:h-52 rounded-full border-2 border-[#FF6B00] pointer-events-none animate-pulse-ring"></div>
+
+        <!-- Main Interactive Key Button: Perfectly symmetrical outer ring + centered inner orange disc, zero idle text/symbols -->
+        <button
+          id="telegraph-key-btn"
+          type="button"
+          aria-label="Телеграфный ключ"
+          class="telegraph-key w-40 h-40 sm:w-48 sm:h-48 rounded-full cursor-pointer relative z-10 focus:outline-none"
+        >
+          <span class="key-core block w-24 h-24 sm:w-28 sm:h-28 rounded-full pointer-events-none"></span>
+        </button>
+
+        <!-- Subtle Dot/Dash Hold Progress Bar Below Button -->
+        <div class="w-24 h-1.5 bg-[var(--border-color)] rounded-full overflow-hidden mt-4">
+          <div id="hold-threshold-bar" class="h-full bg-[#FF6B00] w-0"></div>
+        </div>
+
+        <!-- Keyboard Shortcut Legend -->
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-[var(--text-secondary)]">
+          <span>Управление:</span>
+          <kbd class="px-2 py-0.5 rounded-md surface-elevated mono font-bold text-[var(--text-primary)]">Клик / Тап</kbd>
+          <kbd class="px-2 py-0.5 rounded-md surface-elevated mono font-bold text-[var(--text-primary)]">Пробел</kbd>
+          <kbd class="px-2 py-0.5 rounded-md surface-elevated mono font-bold text-[var(--text-primary)]">← ↑ ↓ →</kbd>
+        </div>
+      </div>
+
+      <!-- ====================================================================
+           HINT BOX DIRECTLY UNDERNEATH THE CENTRAL BUTTON
+           (Blurred ONLY in Ear Training mode; unblurred in Visual & Free modes)
+           ==================================================================== -->
+      <div id="hint-container" class="mt-5 max-w-md mx-auto">
+        <div
+          id="blurred-hint-box"
+          onclick="toggleHintRevealMobile()"
+          class="hint-box is-blurred surface-elevated rounded-2xl p-4 border border-dashed border-[#FF6B00]/50 text-center transition-all hover:border-[#FF6B00]"
+          title="Подсказка"
+        >
+          <!-- Overlay visible when blurred (Ear mode only) -->
+          <div class="hint-overlay absolute inset-0 flex items-center justify-center gap-2 bg-[var(--bg-surface-elevated)]/40 backdrop-blur-[2px] z-10 px-4">
+            <svg class="w-4 h-4 text-[#FF6B00] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <span class="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
+              Наведите для подсказки
+            </span>
+          </div>
+
+          <!-- Actual Hint Content -->
+          <div class="hint-content flex flex-col items-center justify-center gap-1">
+            <div id="hint-training-row" class="flex items-center gap-3">
+              <span class="text-xs uppercase tracking-wider text-[var(--text-secondary)]">Символ:</span>
+              <span id="hint-char" class="mono text-xl font-extrabold text-[#FF6B00]">А</span>
+              <span class="text-[var(--border-color)]">|</span>
+              <span class="text-xs uppercase tracking-wider text-[var(--text-secondary)]">Нажимать:</span>
+              <span id="hint-morse" class="mono text-xl font-extrabold tracking-widest text-[var(--text-primary)]">· —</span>
+            </div>
+            <div id="hint-mnemonic" class="text-xs text-[var(--text-secondary)] font-medium">
+              Напев: <span class="text-[#FF6B00] font-semibold">ай-да́</span> (коротко — длинно)
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ======================================================================
+         INTERACTIVE REFERENCE TABLE (Справочник символов)
+         ====================================================================== -->
+    <section class="surface-card rounded-3xl p-5 sm:p-7">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#FF6B00]"></span>
+            <span id="ref-title">Справочник символов (Русский)</span>
+          </h2>
+          <p class="text-xs text-[var(--text-secondary)] mt-0.5">
+            Нажмите на любую карточку, чтобы прослушать звучание символа
+          </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+          <span class="inline-flex items-center gap-1"><strong class="mono text-[#FF6B00]">·</strong> Точка (коротко)</span>
+          <span>•</span>
+          <span class="inline-flex items-center gap-1"><strong class="mono text-[#FF6B00]">—</strong> Тире (длинно)</span>
+        </div>
+      </div>
+
+      <!-- Letters Grid -->
+      <div id="reference-letters-grid" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 gap-2.5">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <!-- Digits Grid -->
+      <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mt-6 mb-3">Цифры (0–9)</h3>
+      <div id="reference-digits-grid" class="grid grid-cols-5 sm:grid-cols-10 gap-2.5">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================================
+       JAVASCRIPT: AUDIO ENGINE, MORSE TABLES, KEYER & TRAINING LOGIC
+       ======================================================================== -->
+  <script>
+    /**
+     * 1. MORSE CODE DICTIONARIES (Russian Cyrillic & International English)
+     * Dot = '.', Dash = '-'
+     */
+    const MORSE_DATA = {
+      ru: {
+        label: 'Русский (А–Я)',
+        refTitle: 'Справочник символов (Русский А–Я)',
+        letters: [
+          { char: 'А', code: '.-', mnemonic: 'ай-да́' },
+          { char: 'Б', code: '-...', mnemonic: 'ба́-ки-те-кут' },
+          { char: 'В', code: '.--', mnemonic: 'ви-да́-ла́' },
+          { char: 'Г', code: '--.', mnemonic: 'га́-ра́-жи' },
+          { char: 'Д', code: '-..', mnemonic: 'до́-ми-ки' },
+          { char: 'Е', code: '.', mnemonic: 'есть' },
+          { char: 'Ж', code: '...-', mnemonic: 'жи-ви-те-та́к' },
+          { char: 'З', code: '--..', mnemonic: 'за́-ка́-ти-ки' },
+          { char: 'И', code: '..', mnemonic: 'и-ди' },
+          { char: 'Й', code: '.---', mnemonic: 'й-кра́т-ко́-е́' },
+          { char: 'К', code: '-.-', mnemonic: 'ка́к-де-ла́' },
+          { char: 'Л', code: '.-..', mnemonic: 'лу-на́-ти-ки' },
+          { char: 'М', code: '--', mnemonic: 'ма́-ма́' },
+          { char: 'Н', code: '-.', mnemonic: 'но́-мер' },
+          { char: 'О', code: '---', mnemonic: 'о́-ко́-ло́' },
+          { char: 'П', code: '.--.', mnemonic: 'пи-ла́-по́-ет' },
+          { char: 'Р', code: '.-.', mnemonic: 'ре-ша́-ет' },
+          { char: 'С', code: '...', mnemonic: 'си-не-е' },
+          { char: 'Т', code: '-', mnemonic: 'та́к' },
+          { char: 'У', code: '..-', mnemonic: 'у-бе-гу́' },
+          { char: 'Ф', code: '..-.', mnemonic: 'фи-ли-мо́н-чик' },
+          { char: 'Х', code: '....', mnemonic: 'хи-ми-чи-те' },
+          { char: 'Ц', code: '-.-.', mnemonic: 'ца́-пли-на́-ши' },
+          { char: 'Ч', code: '---.', mnemonic: 'че́-ло́-ве́-чек' },
+          { char: 'Ш', code: '----', mnemonic: 'ша́-ро́-ва́-ры́' },
+          { char: 'Щ', code: '--.-', mnemonic: 'ща́-ва́м-не-ша́' },
+          { char: 'Ъ', code: '--.--', mnemonic: 'твёр-ды́й-не-мя́г-ки́й' },
+          { char: 'Ы', code: '-.--', mnemonic: 'ы́-не-на́-до́' },
+          { char: 'Ь', code: '-..-', mnemonic: 'то́-мяг-кий-зна́к' },
+          { char: 'Э', code: '..-..', mnemonic: 'э-ле-ро́-ни-ки' },
+          { char: 'Ю', code: '..--', mnemonic: 'ю-ли-а́-на́' },
+          { char: 'Я', code: '.-.-', mnemonic: 'я-ма́л-я-ма́л' }
+        ]
+      },
+      en: {
+        label: 'English (A–Z)',
+        refTitle: 'Справочник символов (English A–Z)',
+        letters: [
+          { char: 'A', code: '.-', mnemonic: 'a-PART' },
+          { char: 'B', code: '-...', mnemonic: 'BOOT-to-the-head' },
+          { char: 'C', code: '-.-.', mnemonic: 'CO-ca-CO-la' },
+          { char: 'D', code: '-..', mnemonic: 'DOG-did-it' },
+          { char: 'E', code: '.', mnemonic: 'eh' },
+          { char: 'F', code: '..-.', mnemonic: 'did-she-LIKE-it' },
+          { char: 'G', code: '--.', mnemonic: 'GOOD-GRA-vy' },
+          { char: 'H', code: '....', mnemonic: 'hip-pi-ty-hop' },
+          { char: 'I', code: '..', mnemonic: 'i-bid' },
+          { char: 'J', code: '.---', mnemonic: 'in-JAWS-JAWS-JAWS' },
+          { char: 'K', code: '-.-', mnemonic: 'KANG-a-ROO' },
+          { char: 'L', code: '.-..', mnemonic: 'li-NO-le-um' },
+          { char: 'M', code: '--', mnemonic: 'MORE-MILK' },
+          { char: 'N', code: '-.', mnemonic: 'NA-vy' },
+          { char: 'O', code: '---', mnemonic: 'OH-MY-GOD' },
+          { char: 'P', code: '.--.', mnemonic: 'a-POO-PY-smell' },
+          { char: 'Q', code: '--.-', mnemonic: 'GOD-SAVE-the-QUEEN' },
+          { char: 'R', code: '.-.', mnemonic: 'ro-TA-tion' },
+          { char: 'S', code: '...', mnemonic: 'si-si-si' },
+          { char: 'T', code: '-', mnemonic: 'TALL' },
+          { char: 'U', code: '..-', mnemonic: 'u-ni-FORM' },
+          { char: 'V', code: '...-', mnemonic: 'vic-to-ry-VEE' },
+          { char: 'W', code: '.--', mnemonic: 'the-WORLD-WAR' },
+          { char: 'X', code: '-..-', mnemonic: 'X-marks-the-SPOT' },
+          { char: 'Y', code: '-.--', mnemonic: 'YEL-low-YO-YO' },
+          { char: 'Z', code: '--..', mnemonic: 'ZINC-ZOO-keep-er' }
+        ]
+      },
+      digits: [
+        { char: '1', code: '.----', mnemonic: 'и-то́ль-ко́-о́-дна́' },
+        { char: '2', code: '..---', mnemonic: 'две-не-хо́-ро́-шо́' },
+        { char: '3', code: '...--', mnemonic: 'три-те-бе-ма́-ло́' },
+        { char: '4', code: '....-', mnemonic: 'че-тве-ри-те-ка́' },
+        { char: '5', code: '.....', mnemonic: 'пе-тя-пе-ту-шок' },
+        { char: '6', code: '-....', mnemonic: 'по́-шес-ти-бе-ри' },
+        { char: '7', code: '--...', mnemonic: 'да́й-да́й-за-ку-рить' },
+        { char: '8', code: '---..', mnemonic: 'во́сь-мо́-го́-и-ди' },
+        { char: '9', code: '----.', mnemonic: 'но́-на́-но́-на́-ми' },
+        { char: '0', code: '-----', mnemonic: 'но́ль-то́-о́-ко́-ло́' }
+      ]
+    };
+
+    /**
+     * 2. APPLICATION STATE
+     */
+    const state = {
+      theme: localStorage.getItem('morse_theme') || 'dark',
+      lang: localStorage.getItem('morse_lang') || 'ru',
+      mode: 'ear',        // 'ear' | 'visual' | 'free'
+      pool: 'all',        // 'all' | 'letters' | 'digits'
+      wpm: 14,
+      volume: 0.75,
+      muted: false,
+
+      // Keying state
+      isPressed: false,
+      pressStartTime: 0,
+      holdAnimFrame: null,
+      decodeTimeout: null,
+      decodeAnimFrame: null,
+      currentBuffer: '',  // e.g. '.-'
+
+      // Training state
+      targetItem: null,   // { char, code, mnemonic }
+      streak: 0,
+      correctCount: 0,
+
+      // Free mode state
+      freeText: '',
+      freeMorseLog: []
+    };
+
+    /**
+     * 3. WEB AUDIO API SYNTHESIZER (Bulletproof Unlocking & Crisp CW Tone)
+     */
+    let audioCtx = null;
+    let liveOscillator = null;
+    let liveHarmonicOsc = null;
+    let liveGainNode = null;
+    let playbackTimers = [];
+    let silentHtmlAudio = null;
+    let silentAudioUnlocked = false;
+
+    /**
+     * Configure iOS/Safari Audio Session to 'playback' so audio routes through
+     * the main speaker even when the hardware silent/mute switch is enabled.
+     */
+    function enforcePlaybackAudioSession() {
+      try {
+        if ('audioSession' in navigator && navigator.audioSession) {
+          if (navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        }
+      } catch (e) {}
+    }
+
+    /**
+     * Create and start a tiny looped silent HTML5 <audio> element with playsinline.
+     * On iOS Safari, playing an HTML5 <audio> element forces the WebView/browser
+     * into the media playback audio route instead of the ringer/ambient channel.
+     */
+    function primeSilentHtmlAudio() {
+      if (silentAudioUnlocked && silentHtmlAudio && !silentHtmlAudio.paused) return;
+      try {
+        if (!silentHtmlAudio) {
+          silentHtmlAudio = document.createElement('audio');
+          silentHtmlAudio.setAttribute('playsinline', '');
+          silentHtmlAudio.setAttribute('webkit-playsinline', '');
+          silentHtmlAudio.preload = 'auto';
+          silentHtmlAudio.loop = true;
+          silentHtmlAudio.volume = 0.01;
+          // Valid minimal 1-channel 8kHz 8-bit PCM silent WAV (44-byte header + 80 zero samples)
+          silentHtmlAudio.src =
+            'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+        }
+        const playPromise = silentHtmlAudio.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise
+            .then(() => {
+              silentAudioUnlocked = true;
+            })
+            .catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      return audioCtx;
+    }
+
+    async function unlockAudioContext() {
+      enforcePlaybackAudioSession();
+      primeSilentHtmlAudio();
+
+      const ctx = getAudioContext();
+      if (!ctx) return null;
+
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+        try {
+          await ctx.resume();
+        } catch (err) {
+          console.warn('AudioContext resume failed:', err);
+        }
+      }
+
+      // Play an empty 1-sample buffer to fully unlock Web Audio hardware output on iOS/Android
+      try {
+        const silentBuf = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch (e) {}
+
+      return ctx;
+    }
+
+    // Unlock audio globally on the very first user gesture anywhere on the page
+    ['touchstart', 'pointerdown', 'mousedown', 'keydown', 'click'].forEach(evtName => {
+      window.addEventListener(evtName, () => {
+        unlockAudioContext();
+      }, { passive: true });
+    });
+
+    function getEffectiveGain() {
+      if (state.muted) return 0;
+      return Math.max(0.08, state.volume * 0.72);
+    }
+
+    async function startContinuousTone() {
+      if (state.muted || state.volume <= 0) return;
+      try {
+        const ctx = await unlockAudioContext();
+        if (!ctx || !state.isPressed) return;
+
+        stopContinuousTone();
+
+        const mainOsc = ctx.createOscillator();
+        const subOsc = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        const masterGain = ctx.createGain();
+        const now = ctx.currentTime;
+        const targetGain = getEffectiveGain();
+
+        // 680 Hz sine + subtle triangle harmonic cuts clearly through small mobile phone speakers
+        mainOsc.type = 'sine';
+        mainOsc.frequency.setValueAtTime(680, now);
+
+        subOsc.type = 'triangle';
+        subOsc.frequency.setValueAtTime(680, now);
+        subGain.gain.setValueAtTime(0.22, now);
+
+        // Smooth 8ms fade-in to prevent clicks while remaining loud and immediate
+        masterGain.gain.setValueAtTime(0.0001, now);
+        masterGain.gain.linearRampToValueAtTime(targetGain, now + 0.008);
+
+        mainOsc.connect(masterGain);
+        subOsc.connect(subGain);
+        subGain.connect(masterGain);
+        masterGain.connect(ctx.destination);
+
+        mainOsc.start(now);
+        subOsc.start(now);
+
+        liveOscillator = mainOsc;
+        liveHarmonicOsc = subOsc;
+        liveGainNode = masterGain;
+      } catch (e) {
+        console.warn('Audio start error:', e);
+      }
+    }
+
+    function stopContinuousTone() {
+      if (liveOscillator && liveGainNode && audioCtx) {
+        try {
+          const ctx = audioCtx;
+          const now = ctx.currentTime;
+          const oscToStop = liveOscillator;
+          const harmonicToStop = liveHarmonicOsc;
+          const gainToStop = liveGainNode;
+
+          gainToStop.gain.cancelScheduledValues(now);
+          gainToStop.gain.setValueAtTime(Math.max(gainToStop.gain.value, 0.0001), now);
+          gainToStop.gain.linearRampToValueAtTime(0.0001, now + 0.008);
+
+          setTimeout(() => {
+            try {
+              oscToStop.stop();
+              oscToStop.disconnect();
+              if (harmonicToStop) {
+                harmonicToStop.stop();
+                harmonicToStop.disconnect();
+              }
+              gainToStop.disconnect();
+            } catch (_) {}
+          }, 18);
+        } catch (e) {}
+      }
+      liveOscillator = null;
+      liveHarmonicOsc = null;
+      liveGainNode = null;
+    }
+
+    function stopScheduledPlayback() {
+      playbackTimers.forEach(id => clearTimeout(id));
+      playbackTimers = [];
+      setLedActive(false);
+    }
+
+    function setLedActive(active) {
+      const led = document.getElementById('ear-sound-led');
+      if (!led) return;
+      if (active) {
+        led.classList.add('is-beeping');
+      } else {
+        led.classList.remove('is-beeping');
+      }
+    }
+
+    /**
+     * Play a Morse pattern string (e.g. ".- -...") using Web Audio API with full context resume
+     */
+    async function playMorseSequence(codeString) {
+      if (state.muted || state.volume <= 0 || !codeString) return;
+      stopScheduledPlayback();
+
+      const ctx = await unlockAudioContext();
+      if (!ctx) return;
+
+      // Standard PARIS timing: dot duration in ms = 1200 / WPM
+      const dotMs = Math.round(1200 / state.wpm);
+      const dashMs = dotMs * 3;
+      const symbolGapMs = dotMs;
+      const charGapMs = dotMs * 3;
+
+      let cursorMs = 45;
+
+      for (let i = 0; i < codeString.length; i++) {
+        const ch = codeString[i];
+        if (ch === '.' || ch === '-') {
+          const dur = ch === '.' ? dotMs : dashMs;
+          const startAt = cursorMs;
+
+          const tStart = setTimeout(() => {
+            playBeep(dur);
+            setLedActive(true);
+          }, startAt);
+
+          const tEnd = setTimeout(() => {
+            setLedActive(false);
+          }, startAt + dur);
+
+          playbackTimers.push(tStart, tEnd);
+          cursorMs += dur + symbolGapMs;
+        } else if (ch === ' ') {
+          cursorMs += charGapMs;
+        }
+      }
+    }
+
+    async function playBeep(durationMs) {
+      if (state.muted || state.volume <= 0) return;
+      try {
+        const ctx = await unlockAudioContext();
+        if (!ctx) return;
+
+        const mainOsc = ctx.createOscillator();
+        const subOsc = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        const masterGain = ctx.createGain();
+        const now = ctx.currentTime;
+        const durSec = durationMs / 1000;
+        const targetGain = getEffectiveGain();
+
+        mainOsc.type = 'sine';
+        mainOsc.frequency.setValueAtTime(680, now);
+
+        subOsc.type = 'triangle';
+        subOsc.frequency.setValueAtTime(680, now);
+        subGain.gain.setValueAtTime(0.22, now);
+
+        masterGain.gain.setValueAtTime(0.0001, now);
+        masterGain.gain.linearRampToValueAtTime(targetGain, now + 0.008);
+        masterGain.gain.setValueAtTime(targetGain, now + Math.max(0.01, durSec - 0.008));
+        masterGain.gain.linearRampToValueAtTime(0.0001, now + durSec);
+
+        mainOsc.connect(masterGain);
+        subOsc.connect(subGain);
+        subGain.connect(masterGain);
+        masterGain.connect(ctx.destination);
+
+        mainOsc.start(now);
+        subOsc.start(now);
+        mainOsc.stop(now + durSec + 0.015);
+        subOsc.stop(now + durSec + 0.015);
+      } catch (e) {
+        console.warn('Beep playback error:', e);
+      }
+    }
+
+    function testAudioBeep() {
+      if (state.muted) {
+        toggleMute();
+      }
+      playMorseSequence('.-');
+    }
+
+    /**
+     * 4. TIMING THRESHOLDS BASED ON WPM
+     */
+    function getTimings() {
+      const dotUnit = Math.round(1200 / state.wpm);
+      // Threshold between dot and dash (slightly forgiving for manual tapping)
+      const dashThresholdMs = Math.max(145, Math.round(dotUnit * 2.1));
+      // Pause after release before auto-evaluating the entered letter
+      const letterPauseMs = Math.max(520, Math.round(dotUnit * 6.5));
+      return { dotUnit, dashThresholdMs, letterPauseMs };
+    }
+
+    function formatMorsePretty(raw) {
+      return raw.replace(/\./g, '·').replace(/-/g, '—');
+    }
+
+    function lookupCharByCode(code) {
+      const langLetters = MORSE_DATA[state.lang].letters;
+      const foundLetter = langLetters.find(item => item.code === code);
+      if (foundLetter) return foundLetter.char;
+
+      const foundDigit = MORSE_DATA.digits.find(item => item.code === code);
+      if (foundDigit) return foundDigit.char;
+
+      return null;
+    }
+
+    function lookupItemByCode(code) {
+      const langLetters = MORSE_DATA[state.lang].letters;
+      const foundLetter = langLetters.find(item => item.code === code);
+      if (foundLetter) return foundLetter;
+
+      const foundDigit = MORSE_DATA.digits.find(item => item.code === code);
+      if (foundDigit) return foundDigit;
+
+      return null;
+    }
+
+    /**
+     * 5. TELEGRAPH KEY PRESS & RELEASE HANDLERS
+     */
+    const keyBtn = document.getElementById('telegraph-key-btn');
+    const holdThresholdBar = document.getElementById('hold-threshold-bar');
+    const keyPulseRing = document.getElementById('key-pulse-ring');
+    const decodeTimerBar = document.getElementById('decode-timer-bar');
+
+    function handleKeyDown() {
+      if (state.isPressed) return;
+      stopScheduledPlayback();
+      clearTimeout(state.decodeTimeout);
+      cancelAnimationFrame(state.decodeAnimFrame);
+      decodeTimerBar.style.width = '0%';
+
+      state.isPressed = true;
+      state.pressStartTime = performance.now();
+
+      keyBtn.classList.add('is-pressed');
+      keyPulseRing.classList.remove('hidden');
+      startContinuousTone();
+
+      const { dashThresholdMs } = getTimings();
+
+      function updateHoldVisual() {
+        if (!state.isPressed) return;
+        const elapsed = performance.now() - state.pressStartTime;
+        const ratio = Math.min(1, elapsed / dashThresholdMs);
+        holdThresholdBar.style.width = `${ratio * 100}%`;
+        state.holdAnimFrame = requestAnimationFrame(updateHoldVisual);
+      }
+      state.holdAnimFrame = requestAnimationFrame(updateHoldVisual);
+    }
+
+    function handleKeyUp() {
+      if (!state.isPressed) return;
+      state.isPressed = false;
+      cancelAnimationFrame(state.holdAnimFrame);
+      stopContinuousTone();
+
+      keyBtn.classList.remove('is-pressed');
+      keyPulseRing.classList.add('hidden');
+      holdThresholdBar.style.width = '0%';
+
+      const duration = performance.now() - state.pressStartTime;
+      const { dashThresholdMs, letterPauseMs } = getTimings();
+      const symbol = duration >= dashThresholdMs ? '-' : '.';
+
+      appendSymbolToBuffer(symbol, letterPauseMs);
+    }
+
+    function appendSymbolToBuffer(symbol, letterPauseMs) {
+      // Prevent excessively long invalid sequences
+      if (state.currentBuffer.length >= 6) {
+        state.currentBuffer = '';
+      }
+      state.currentBuffer += symbol;
+      updateLiveBufferUI();
+
+      // Start countdown bar for auto-decoding
+      const startWait = performance.now();
+      function animatePauseBar() {
+        const elapsed = performance.now() - startWait;
+        const pct = Math.min(100, (elapsed / letterPauseMs) * 100);
+        decodeTimerBar.style.width = `${pct}%`;
+        if (pct < 100 && !state.isPressed && state.currentBuffer.length > 0) {
+          state.decodeAnimFrame = requestAnimationFrame(animatePauseBar);
+        }
+      }
+      cancelAnimationFrame(state.decodeAnimFrame);
+      state.decodeAnimFrame = requestAnimationFrame(animatePauseBar);
+
+      clearTimeout(state.decodeTimeout);
+      state.decodeTimeout = setTimeout(() => {
+        finalizeCurrentBuffer();
+      }, letterPauseMs);
+    }
+
+    function updateLiveBufferUI() {
+      const bufferEl = document.getElementById('live-morse-buffer');
+      const placeholderEl = document.getElementById('live-morse-placeholder');
+      const previewEl = document.getElementById('live-decoded-preview');
+
+      if (!state.currentBuffer) {
+        bufferEl.textContent = '';
+        placeholderEl.classList.remove('hidden');
+        previewEl.classList.add('hidden');
+        return;
+      }
+
+      placeholderEl.classList.add('hidden');
+      bufferEl.textContent = formatMorsePretty(state.currentBuffer);
+
+      const matchedChar = lookupCharByCode(state.currentBuffer);
+      if (matchedChar) {
+        previewEl.textContent = `= ${matchedChar}`;
+        previewEl.classList.remove('hidden');
+      } else {
+        previewEl.classList.add('hidden');
+      }
+
+      if (state.mode === 'free') {
+        updateTargetAndHintUI();
+      }
+    }
+
+    function clearCurrentBuffer() {
+      clearTimeout(state.decodeTimeout);
+      cancelAnimationFrame(state.decodeAnimFrame);
+      decodeTimerBar.style.width = '0%';
+      state.currentBuffer = '';
+      updateLiveBufferUI();
+      if (state.mode === 'free') {
+        updateTargetAndHintUI();
+      }
+    }
+
+    /**
+     * Evaluate completed sequence when user pauses
+     */
+    function finalizeCurrentBuffer() {
+      const enteredCode = state.currentBuffer;
+      if (!enteredCode) return;
+
+      decodeTimerBar.style.width = '0%';
+      const decodedChar = lookupCharByCode(enteredCode);
+
+      if (state.mode === 'free') {
+        // Free mode: append decoded character to telegraph tape
+        const charToAdd = decodedChar || '?';
+        state.freeText += charToAdd;
+        state.freeMorseLog.push(formatMorsePretty(enteredCode));
+        renderFreeTape();
+        clearCurrentBuffer();
+        return;
+      }
+
+      // Training modes ('ear' or 'visual')
+      if (!state.targetItem) return;
+
+      if (enteredCode === state.targetItem.code) {
+        // Correct!
+        state.streak += 1;
+        state.correctCount += 1;
+        updateStatsUI();
+        showFeedback(`Верно! Это «${state.targetItem.char}» (${formatMorsePretty(state.targetItem.code)})`, true);
+        clearCurrentBuffer();
+
+        // Hide mobile revealed hint if open
+        document.getElementById('blurred-hint-box').classList.remove('revealed');
+
+        setTimeout(() => {
+          nextChallenge(false);
+        }, 850);
+      } else {
+        // Incorrect
+        state.streak = 0;
+        updateStatsUI();
+        const gotLabel = decodedChar ? `это «${decodedChar}»` : 'неизвестный код';
+        showFeedback(`Ошибка: введено ${formatMorsePretty(enteredCode)} (${gotLabel}). Попробуйте ещё раз!`, false);
+
+        const targetCard = document.getElementById('target-card');
+        targetCard.classList.remove('animate-shake');
+        void targetCard.offsetWidth;
+        targetCard.classList.add('animate-shake');
+
+        clearCurrentBuffer();
+
+        // In ear mode, replay the target signal after a short delay to help the learner
+        if (state.mode === 'ear') {
+          setTimeout(() => {
+            if (state.mode === 'ear') playTargetMorse();
+          }, 700);
+        }
+      }
+    }
+
+    /**
+     * 6. POINTER, TOUCH & KEYBOARD EVENT BINDINGS
+     */
+    keyBtn.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      handleKeyDown();
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (state.isPressed) handleKeyUp();
+    });
+
+    keyBtn.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      handleKeyDown();
+    }, { passive: false });
+
+    keyBtn.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      handleKeyUp();
+    }, { passive: false });
+
+    keyBtn.addEventListener('touchcancel', () => {
+      if (state.isPressed) handleKeyUp();
+    });
+
+    // Keyboard Support: Spacebar and Arrow Keys activate the telegraph key
+    const KEYER_CODES = new Set([
+      'Space',
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight'
+    ]);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+
+      if (KEYER_CODES.has(e.code)) {
+        e.preventDefault();
+        if (!e.repeat) {
+          handleKeyDown();
+        }
+        return;
+      }
+
+      if (e.code === 'Escape') {
+        clearCurrentBuffer();
+        return;
+      }
+
+      if (e.code === 'KeyR' && (state.mode === 'ear' || state.mode === 'visual')) {
+        playTargetMorse();
+        return;
+      }
+
+      // Optional direct letter/digit typing check in Ear Training mode
+      if (state.mode === 'ear' && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const typed = e.key.toUpperCase();
+        if (state.targetItem && typed === state.targetItem.char) {
+          state.streak += 1;
+          state.correctCount += 1;
+          updateStatsUI();
+          showFeedback(`Верно с клавиатуры! «${state.targetItem.char}» (${formatMorsePretty(state.targetItem.code)})`, true);
+          clearCurrentBuffer();
+          setTimeout(() => nextChallenge(false), 750);
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (KEYER_CODES.has(e.code)) {
+        e.preventDefault();
+        handleKeyUp();
+      }
+    });
+
+    /**
+     * 7. TRAINING MODES, CHALLENGES & BLURRED HINT MANAGEMENT
+     */
+    function getActivePoolItems() {
+      const letters = MORSE_DATA[state.lang].letters;
+      const digits = MORSE_DATA.digits;
+      if (state.pool === 'letters') return letters;
+      if (state.pool === 'digits') return digits;
+      return [...letters, ...digits];
+    }
+
+    function nextChallenge(isManualSkip = false) {
+      clearCurrentBuffer();
+      showFeedback('', true);
+
+      if (isManualSkip) {
+        state.streak = 0;
+        updateStatsUI();
+      }
+
+      const poolItems = getActivePoolItems();
+      if (!poolItems.length) return;
+
+      let candidate = poolItems[Math.floor(Math.random() * poolItems.length)];
+      if (poolItems.length > 1 && state.targetItem && candidate.char === state.targetItem.char) {
+        candidate = poolItems[(poolItems.indexOf(candidate) + 1) % poolItems.length];
+      }
+
+      state.targetItem = candidate;
+      updateTargetAndHintUI();
+
+      if (state.mode === 'ear') {
+        setTimeout(() => playTargetMorse(), 200);
+      }
+    }
+
+    function updateTargetAndHintUI() {
+      const hintTrainingRow = document.getElementById('hint-training-row');
+      const hintCharEl = document.getElementById('hint-char');
+      const hintMorseEl = document.getElementById('hint-morse');
+      const hintMnemonicEl = document.getElementById('hint-mnemonic');
+
+      if (state.mode === 'free') {
+        if (state.currentBuffer) {
+          const matched = lookupItemByCode(state.currentBuffer);
+          hintTrainingRow.classList.remove('hidden');
+          hintCharEl.textContent = matched ? matched.char : '?';
+          hintMorseEl.textContent = formatMorsePretty(state.currentBuffer);
+          hintMnemonicEl.innerHTML = matched
+            ? `Напев: <span class="text-[#FF6B00] font-semibold">${matched.mnemonic}</span>`
+            : `<span class="text-[var(--text-secondary)]">Продолжайте ввод или посмотрите справочник ниже</span>`;
+        } else {
+          hintTrainingRow.classList.add('hidden');
+          hintMnemonicEl.innerHTML = `Свободный телеграф (<span class="text-[#FF6B00] font-semibold">${MORSE_DATA[state.lang].label}</span>): короткое нажатие — <strong class="mono text-[#FF6B00]">·</strong>, длинное — <strong class="mono text-[#FF6B00]">—</strong>`;
+        }
+        return;
+      }
+
+      if (!state.targetItem) return;
+
+      hintTrainingRow.classList.remove('hidden');
+
+      // Visual mode display
+      document.getElementById('visual-target-char').textContent = state.targetItem.char;
+
+      // Hint Box content underneath the central key
+      hintCharEl.textContent = state.targetItem.char;
+      hintMorseEl.textContent = formatMorsePretty(state.targetItem.code);
+      hintMnemonicEl.innerHTML =
+        `Напев: <span class="text-[#FF6B00] font-semibold">${state.targetItem.mnemonic}</span>`;
+    }
+
+    function playTargetMorse() {
+      if (!state.targetItem) return;
+      playMorseSequence(state.targetItem.code);
+    }
+
+    function showFeedback(message, isSuccess) {
+      const el = document.getElementById('feedback-banner');
+      el.textContent = message;
+      if (!message) {
+        el.className = 'mt-2 h-6 flex items-center justify-center text-xs sm:text-sm font-bold';
+        return;
+      }
+      el.className = `mt-2 h-6 flex items-center justify-center text-xs sm:text-sm font-bold ${
+        isSuccess ? 'text-emerald-500' : 'text-red-500'
+      }`;
+    }
+
+    function toggleHintRevealMobile() {
+      const hintBox = document.getElementById('blurred-hint-box');
+      if (!hintBox.classList.contains('is-blurred')) return;
+      hintBox.classList.toggle('revealed');
+    }
+
+    /**
+     * 8. FREE MODE TAPE FUNCTIONS
+     */
+    function renderFreeTape() {
+      const textEl = document.getElementById('free-decoded-text');
+      const logEl = document.getElementById('free-morse-history');
+
+      if (!state.freeText) {
+        textEl.innerHTML = '<span class="text-[var(--text-muted)] text-sm font-normal">Нажимайте ключ ниже для набора текста...</span>';
+        logEl.textContent = '';
+        return;
+      }
+
+      textEl.textContent = state.freeText;
+      logEl.textContent = state.freeMorseLog.slice(-16).join('   ');
+    }
+
+    function addFreeSpace() {
+      if (!state.freeText.endsWith(' ')) {
+        state.freeText += ' ';
+        state.freeMorseLog.push('/');
+        renderFreeTape();
+      }
+    }
+
+    function clearFreeTape() {
+      state.freeText = '';
+      state.freeMorseLog = [];
+      clearCurrentBuffer();
+      renderFreeTape();
+    }
+
+    function playFreeTape() {
+      if (!state.freeText.trim()) return;
+      const allMap = [...MORSE_DATA[state.lang].letters, ...MORSE_DATA.digits];
+      const sequence = state.freeText
+        .toUpperCase()
+        .split('')
+        .map(ch => {
+          if (ch === ' ') return ' ';
+          const found = allMap.find(item => item.char === ch);
+          return found ? found.code : '';
+        })
+        .filter(Boolean)
+        .join(' ');
+      playMorseSequence(sequence);
+    }
+
+    /**
+     * 9. UI SWITCHERS (THEME, LANGUAGE, MODE, POOL, SPEED, MUTE)
+     */
+    function applyTheme(theme) {
+      state.theme = theme;
+      localStorage.setItem('morse_theme', theme);
+      document.documentElement.setAttribute('data-theme', theme);
+
+      const sunIcon = document.getElementById('theme-icon-sun');
+      const moonIcon = document.getElementById('theme-icon-moon');
+      const label = document.getElementById('theme-label');
+
+      if (theme === 'light') {
+        sunIcon.classList.remove('hidden');
+        moonIcon.classList.add('hidden');
+        label.textContent = 'Светлая';
+      } else {
+        sunIcon.classList.add('hidden');
+        moonIcon.classList.remove('hidden');
+        label.textContent = 'Тёмная';
+      }
+    }
+
+    function toggleTheme() {
+      applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+    }
+
+    function setLanguage(lang) {
+      state.lang = lang;
+      localStorage.setItem('morse_lang', lang);
+
+      const ruBtn = document.getElementById('lang-ru-btn');
+      const enBtn = document.getElementById('lang-en-btn');
+
+      if (lang === 'ru') {
+        ruBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-[#FF6B00] text-white shadow-sm';
+        enBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-[var(--text-secondary)] hover:text-[var(--text-primary)]';
+      } else {
+        enBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-[#FF6B00] text-white shadow-sm';
+        ruBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-[var(--text-secondary)] hover:text-[var(--text-primary)]';
+      }
+
+      document.getElementById('stat-lang').textContent = MORSE_DATA[lang].label;
+      document.getElementById('ref-title').textContent = MORSE_DATA[lang].refTitle;
+
+      renderReferenceGrid();
+      if (state.mode !== 'free') {
+        nextChallenge(false);
+      } else {
+        updateTargetAndHintUI();
+      }
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      clearCurrentBuffer();
+
+      const modes = ['ear', 'visual', 'free'];
+      modes.forEach(m => {
+        const btn = document.getElementById(`mode-${m}-btn`);
+        if (m === mode) {
+          btn.className = 'px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 bg-[#FF6B00] text-white shadow-sm';
+        } else {
+          btn.className = 'px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]';
+        }
+      });
+
+      const trainingPrompt = document.getElementById('training-prompt-area');
+      const freeArea = document.getElementById('free-mode-area');
+      const poolGroup = document.getElementById('pool-filter-group');
+      const hintContainer = document.getElementById('hint-container');
+      const hintBox = document.getElementById('blurred-hint-box');
+      const earView = document.getElementById('ear-mode-view');
+      const visualView = document.getElementById('visual-mode-view');
+      const modeBadge = document.getElementById('mode-badge');
+
+      hintContainer.classList.remove('hidden');
+      hintBox.classList.remove('revealed');
+
+      // Blur the hint box ONLY in Ear Training ('ear') mode; keep it clear in all other modes
+      if (mode === 'ear') {
+        hintBox.classList.add('is-blurred');
+      } else {
+        hintBox.classList.remove('is-blurred');
+      }
+
+      if (mode === 'free') {
+        trainingPrompt.classList.add('hidden');
+        poolGroup.classList.add('opacity-40', 'pointer-events-none');
+        freeArea.classList.remove('hidden');
+        updateTargetAndHintUI();
+      } else {
+        freeArea.classList.add('hidden');
+        trainingPrompt.classList.remove('hidden');
+        poolGroup.classList.remove('opacity-40', 'pointer-events-none');
+
+        if (mode === 'ear') {
+          modeBadge.textContent = 'Тренажер на слух';
+          earView.classList.remove('hidden');
+          earView.classList.add('flex');
+          visualView.classList.add('hidden');
+          visualView.classList.remove('flex');
+        } else {
+          modeBadge.textContent = 'Визуальный тренажер';
+          visualView.classList.remove('hidden');
+          visualView.classList.add('flex');
+          earView.classList.add('hidden');
+          earView.classList.remove('flex');
+        }
+        nextChallenge(false);
+      }
+    }
+
+    function setPool(pool) {
+      state.pool = pool;
+      ['all', 'letters', 'digits'].forEach(p => {
+        const btn = document.getElementById(`pool-${p}-btn`);
+        if (p === pool) {
+          btn.className = 'px-3 py-2 rounded-xl text-xs font-semibold transition-all bg-[var(--bg-surface-elevated)] text-[#FF6B00] border border-[#FF6B00]/40';
+        } else {
+          btn.className = 'px-3 py-2 rounded-xl text-xs font-semibold transition-all text-[var(--text-secondary)] hover:text-[var(--text-primary)]';
+        }
+      });
+      nextChallenge(false);
+    }
+
+    function updateSpeed(val) {
+      state.wpm = Number(val);
+      document.getElementById('wpm-value').textContent = `${state.wpm} WPM`;
+    }
+
+    function updateVolume(val) {
+      state.volume = Number(val) / 100;
+      if (state.volume > 0 && state.muted) {
+        state.muted = false;
+        document.getElementById('icon-sound-on').classList.remove('hidden');
+        document.getElementById('icon-sound-off').classList.add('hidden');
+      }
+    }
+
+    function toggleMute() {
+      state.muted = !state.muted;
+      if (state.muted) {
+        stopContinuousTone();
+        stopScheduledPlayback();
+      } else {
+        unlockAudioContext();
+      }
+      document.getElementById('icon-sound-on').classList.toggle('hidden', state.muted);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', !state.muted);
+    }
+
+    function updateStatsUI() {
+      document.getElementById('stat-streak').textContent = state.streak;
+      document.getElementById('stat-correct').textContent = state.correctCount;
+    }
+
+    /**
+     * 10. RENDER REFERENCE CHEAT SHEET CARDS
+     */
+    function createRefCard(item) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.onclick = () => playMorseSequence(item.code);
+      btn.className = 'surface-elevated hover:border-[#FF6B00] rounded-2xl p-3 text-center transition-all hover:-translate-y-0.5 active:scale-95 flex flex-col items-center justify-center gap-1 group cursor-pointer';
+      btn.title = `${item.char} (${formatMorsePretty(item.code)}) — нажмите для прослушивания`;
+
+      btn.innerHTML = `
+        <span class="mono text-lg sm:text-xl font-extrabold group-hover:text-[#FF6B00] transition-colors">${item.char}</span>
+        <span class="mono text-sm font-bold tracking-widest text-[#FF6B00]">${formatMorsePretty(item.code)}</span>
+      `;
+      return btn;
+    }
+
+    function renderReferenceGrid() {
+      const lettersGrid = document.getElementById('reference-letters-grid');
+      const digitsGrid = document.getElementById('reference-digits-grid');
+
+      lettersGrid.innerHTML = '';
+      digitsGrid.innerHTML = '';
+
+      MORSE_DATA[state.lang].letters.forEach(item => {
+        lettersGrid.appendChild(createRefCard(item));
+      });
+
+      MORSE_DATA.digits.forEach(item => {
+        digitsGrid.appendChild(createRefCard(item));
+      });
+    }
+
+    /**
+     * 11. INITIALIZE ON PAGE LOAD
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      enforcePlaybackAudioSession();
+      applyTheme(state.theme);
+      setLanguage(state.lang);
+      setMode('ear');
+    });
+  </script>
+</body>
+</html>
